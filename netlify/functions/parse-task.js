@@ -1,5 +1,7 @@
 // 自然言語の文章からタスク内容を抽出する（登録はしない。登録はクライアントで利用者が確認した後に行う）
 // GEMINI_API_KEY はサーバー側の環境変数のみで扱い、クライアントには渡さない。
+import {createHmac} from "node:crypto";
+import {isIP} from "node:net";
 import {adminAuth, adminDb, adminProjectId, getAdminConfigStatus} from "../lib/firebaseAdmin.js";
 import {LIMITS, consume} from "../lib/rateLimit.js";
 import {resolveTimeZone} from "../../src/utils/timezone.js";
@@ -105,7 +107,7 @@ const callGemini = async (apiKey, {turns, draft, now, timeZone, weekStartsOn}) =
   }
 };
 
-export default async function handler(request) {
+export default async function handler(request, context) {
   if (request.method !== "POST") return json({error: "Method Not Allowed"}, 405);
 
   // 0. サーバー設定の確認（不足している環境変数名だけをログに出す。値は出さない）
@@ -119,10 +121,20 @@ export default async function handler(request) {
     return json({error: "現在この機能は利用できません", code: "NOT_CONFIGURED"}, 503);
   }
 
-  // 1. 認証（失敗時は Gemini を呼ばずに拒否）
-  const auth = await verifyUser(request);
-  if (!auth.uid) return json({error: auth.error, code: auth.code}, auth.status);
-  const uid = auth.uid;
+  // ログイン済みのリクエストは ID トークンを検証し、ゲストは Netlify の接続元 IP で識別する。
+  const guest = !request.headers.has("authorization");
+  let rateLimitKey;
+  if (guest) {
+    const ip = context?.ip;
+    if (!isIP(ip)) {
+      return json({error: "接続元を確認できませんでした", code: "UNAVAILABLE"}, 503);
+    }
+    rateLimitKey = `guest:${createHmac("sha256", apiKey).update(ip).digest("hex")}`;
+  } else {
+    const auth = await verifyUser(request);
+    if (!auth.uid) return json({error: auth.error, code: auth.code}, auth.status);
+    rateLimitKey = auth.uid;
+  }
 
   // 2. 入力検証（不備があれば Gemini を呼ばず、回数も消費しない）
 
@@ -151,7 +163,7 @@ export default async function handler(request) {
   // 3. 利用回数の確認と記録（トランザクション）。記録できない場合は安全側に倒して拒否する
   let limit;
   try {
-    limit = await consume(adminDb(), uid);
+    limit = await consume(adminDb(), rateLimitKey, now.getTime(), guest);
   } catch (error) {
     // PERMISSION_DENIED(7) はサービスアカウントの権限不足、それ以外は一時的な障害の可能性
     log("error", "rate limit store failed", {code: error?.code ?? "unknown", hint: error?.code === 7 ? "サービスアカウントに Firestore への書き込み権限があるか確認" : undefined});
@@ -159,7 +171,9 @@ export default async function handler(request) {
   }
   if (!limit.allowed) {
     return new Response(JSON.stringify({
-      error: RATE_LIMIT_MESSAGES[limit.reason](limit.retryAfterSec),
+      error: limit.shared ?
+        "ゲスト全体の利用上限に達しました。時間をおいてから再度お試しください。" :
+        RATE_LIMIT_MESSAGES[limit.reason](limit.retryAfterSec),
       code: "RATE_LIMITED",
       reason: limit.reason,
       retryAfterSec: limit.retryAfterSec,

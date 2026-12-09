@@ -25,7 +25,7 @@ The generated bundles avoid that runtime dependency while retaining Firestore
 and its runtime protobuf files as external dependencies.
 
 Run `npm run test:functions` to verify that the AI endpoint starts with
-`--no-experimental-require-module` and still rejects unauthenticated requests.
+`--no-experimental-require-module`, supports guests, and enforces usage limits.
 
 After changing this build configuration, redeploy the site on Netlify.
 If `AWS_LAMBDA_JS_RUNTIME` is explicitly configured in the Netlify UI, set it to
@@ -36,4 +36,4 @@ Never prefix server secrets with `VITE_`.
 
 ## Guest mode
 
-Guest tasks, macros and settings are stored in this browser's localStorage and are separate from signed-in data. Local macros run when the app is opened. AI parsing requires an internet connection and Firebase Authentication anonymous sign-in to be enabled in the Firebase console; it uses a separate anonymous identity only for the existing authenticated AI endpoint and rate limits.
+Guest tasks, macros and settings are stored in this browser's localStorage and are separate from signed-in data. Local macros run when the app is opened. Guest AI parsing requires an internet connection and uses the same Netlify function as signed-in users. The function uses the client IP supplied by Netlify and stores a keyed hash in Firestore for per-IP usage limits. All guests also share a limit of 30 requests per minute and 500 per day by default, configurable with `PARSE_TASK_GUEST_TOTAL_PER_MINUTE` and `PARSE_TASK_GUEST_TOTAL_PER_DAY`.

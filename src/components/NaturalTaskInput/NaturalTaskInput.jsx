@@ -62,11 +62,12 @@ export default function NaturalTaskInput({ onAddTask, timeZone, weekStartsOn = 1
         setError("");
         try {
             const token = await getAiToken();
-            if (!token) throw Object.assign(new Error("no token"), { code: "UNAUTHORIZED" });
-
             const response = await fetch("/.netlify/functions/parse-task", {
                 method: "POST",
-                headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+                headers: {
+                    "Content-Type": "application/json",
+                    ...(token && { Authorization: `Bearer ${token}` }),
+                },
                 // 現在日時はサーバー側で設定タイムゾーンから求める
                 body: JSON.stringify({ turns: nextTurns, draft, timeZone, weekStartsOn }),
             });
@@ -92,7 +93,6 @@ export default function NaturalTaskInput({ onAddTask, timeZone, weekStartsOn = 1
             }
         } catch (err) {
             console.error("[parse-task] 解析エラー", { code: err.code ?? "NETWORK" });
-            if (err.code === "auth/operation-not-allowed") err.code = "NOT_CONFIGURED";
             if (!err.code && !navigator.onLine) err.code = "OFFLINE";
             // 利用上限・入力不備はサーバーのメッセージ（待ち時間・上限値を含む）をそのまま表示する
             const useServerMessage = (err.code === "RATE_LIMITED" || err.code === "BAD_REQUEST" || err.code === "AI_FAILED") && err.serverMessage;

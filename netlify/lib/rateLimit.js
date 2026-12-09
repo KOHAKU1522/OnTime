@@ -16,6 +16,10 @@ export const LIMITS = {
 
 const MINUTE_MS = 60 * 1000;
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const GUEST_TOTAL_LIMITS = {
+  perMinute: readLimit("PARSE_TASK_GUEST_TOTAL_PER_MINUTE", 30),
+  perDay: readLimit("PARSE_TASK_GUEST_TOTAL_PER_DAY", 500),
+};
 
 // 日本時間の日付キー（YYYY-MM-DD）
 export const jstDateKey = (ms) => new Date(ms + JST_OFFSET_MS).toISOString().slice(0, 10);
@@ -49,12 +53,21 @@ export const evaluate = (data, nowMs, limits = LIMITS) => {
 };
 
 // 1回分の利用を予約する。上限内なら記録して allowed: true を返す
-export const consume = async (db, uid, nowMs = Date.now()) => {
-  const ref = db.collection("rateLimits").doc(uid);
+export const consume = async (db, key, nowMs = Date.now(), guest = false) => {
+  const collection = db.collection("rateLimits");
+  const ref = collection.doc(key);
+  const sharedRef = guest ? collection.doc("guest:total") : null;
   return db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const result = evaluate(snap.exists ? snap.data() : null, nowMs);
-    if (result.allowed) tx.set(ref, result.next);
+    if (!result.allowed) return result;
+    if (sharedRef) {
+      const sharedSnap = await tx.get(sharedRef);
+      const shared = evaluate(sharedSnap.exists ? sharedSnap.data() : null, nowMs, GUEST_TOTAL_LIMITS);
+      if (!shared.allowed) return {...shared, shared: true};
+      tx.set(sharedRef, shared.next);
+    }
+    tx.set(ref, result.next);
     return result;
   });
 };
