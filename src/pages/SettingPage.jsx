@@ -444,7 +444,7 @@ export default function SettingPage() {
                     <div className={`${styles.row} ${styles.rowStatic}`}>
                         <span className={styles.rowIcon}><InfoIcon /></span>
                         <span className={styles.rowLabel}>バージョン</span>
-                        <span className={styles.rowValue}>v1.2.4</span>
+                        <span className={styles.rowValue}>v1.2.5</span>
                     </div>
 
                     <div className={styles.divider} />
@@ -452,7 +452,7 @@ export default function SettingPage() {
                     <div className={`${styles.row} ${styles.rowStatic}`}>
                         <span className={styles.rowIcon}><HistoryIcon /></span>
                         <span className={styles.rowLabel}>最終更新日</span>
-                        <span className={styles.rowValue}>2026/11/19</span>
+                        <span className={styles.rowValue}>2026/12/9</span>
                     </div>
 
                     <div className={styles.divider} />
