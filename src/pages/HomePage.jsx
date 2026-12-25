@@ -155,6 +155,7 @@ export default function HomePage() {
                     >
                         <header className={styles.aiDialogHeader}>
                             <h2 id="home-ai-instructions-title" className={styles.aiDialogTitle}>AIへの指示</h2>
+                            <p>入力内容は外部AIサービス（Google Gemini API）に送信されます。個人情報や機密情報の入力はお控えください。</p>
                             <button
                                 ref={aiCloseButtonRef}
                                 type="button"
