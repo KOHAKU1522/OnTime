@@ -1,39 +1,62 @@
-# React + Vite
+﻿# OnTime
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+OnTime は、締め切りと作業期間を一緒に管理できるタスク管理アプリです。期限が近いタスクと、そろそろ着手したいタスクを見比べて、今日の作業を決めやすくするために開発しました。
 
-Currently, two official plugins are available:
+**[デモを開く](https://ontime-web-app.netlify.app/)**
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+初回ガイドを終えたら、ログイン画面で「ログインせずに使う」を選択してください。アカウント登録は不要です。開始日と期限を設定したタスクを作成し、カレンダーやガントチャートで作業期間を確認できます。
 
-## React Compiler
+## 主な機能
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- タスクの追加・編集・完了・削除と、削除の取り消し
+- 開始日・期限・タグ・メモの設定
+- カレンダーとガントチャートでの予定の確認
+- 繰り返し行うタスクを作成するマクロ
+- 自然言語で入力した予定を AI が解析し、タスクの登録を補助
 
-## Expanding the ESLint configuration
+ゲストのタスク・マクロ・設定は同じブラウザの `localStorage` に保存され、再読み込み後も残ります。サイトデータを消去すると失われます。ゲストのマクロはアプリを開いたときに実行されます。メールアドレスとパスワード、または Google でログインした場合は、ゲストとは別に Firestore でデータを管理します。
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## 使用技術
 
-## Netlify Functions runtime
+| 用途 | 技術 |
+| --- | --- |
+| 画面とルーティング | React 19、React Router、CSS Modules |
+| 認証とデータ保存 | Firebase Authentication、Cloud Firestore、localStorage |
+| ホスティングと API | Netlify、Netlify Functions、Firebase Admin SDK、Gemini API |
+| 開発と検証 | Node.js 24、Vite、esbuild、ESLint、Node.js Test Runner |
 
-Use Node.js 24. Netlify runs `npm run build:netlify`, which builds the frontend
-and prebundles functions from `netlify/functions/` into `netlify/build/`.
-Do not deploy the source functions directly: `firebase-admin` uses
-`jwks-rsa -> jose`, and Lambda disables native CommonJS `require(esm)`.
-The generated bundles avoid that runtime dependency while retaining Firestore
-and its runtime protobuf files as external dependencies.
+## 開発環境のセットアップ
 
-Run `npm run test:functions` to verify that the AI endpoint starts with
-`--no-experimental-require-module`, supports guests, and enforces usage limits.
+1. Node.js 24.x と npm を用意し、リポジトリのルートで `npm ci` を実行します。
+2. 開発用の Firebase プロジェクトにウェブアプリを登録します。ログイン機能を使う場合は Authentication でメール／パスワードと Google を有効にし、Cloud Firestore を作成して [セキュリティルール](firestore.rules) を適用します。
+3. ルートに `.env.local` を作り、Firebase のウェブアプリ設定から次の値を転記します。先頭の4項目はゲスト利用時も起動・ビルドに必要です。
 
-After changing this build configuration, redeploy the site on Netlify.
-If `AWS_LAMBDA_JS_RUNTIME` is explicitly configured in the Netlify UI, set it to
-`nodejs24.x` there (it cannot be set in `netlify.toml`).
-Server-only environment variables for AI parsing are `GEMINI_API_KEY`,
-`FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY`.
-Never prefix server secrets with `VITE_`.
+```dotenv
+VITE_API_KEY=
+VITE_AUTH_DOMAIN=
+VITE_PROJECT_ID=
+VITE_APP_ID=
+VITE_STORAGE_BUCKET=
+VITE_MESSAGING_SENDER_ID=
+```
 
-## Guest mode
+4. `npm run dev` を実行し、表示された URL を開きます。Vite 単体では AI 解析やニュース取得用の Netlify Functions は起動しません。
 
-Guest tasks, macros and settings are stored in this browser's localStorage and are separate from signed-in data. Local macros run when the app is opened. Guest AI parsing requires an internet connection and uses the same Netlify function as signed-in users. The function uses the client IP supplied by Netlify and stores a keyed hash in Firestore for per-IP usage limits. All guests also share a limit of 30 requests per minute and 500 per day by default, configurable with `PARSE_TASK_GUEST_TOTAL_PER_MINUTE` and `PARSE_TASK_GUEST_TOTAL_PER_DAY`.
+### テストとビルド
+
+| コマンド | 内容 |
+| --- | --- |
+| `npm test` | ゲストの保存処理、日付処理、Functions などの自動テスト |
+| `npm run lint` | ESLint による静的解析 |
+| `npm run test:functions` | Lambda 相当の起動条件、ゲストの AI 利用、利用制限、ニュース処理の検証 |
+| `npm run build:netlify` | フロントエンドと Functions のビルド |
+
+## Netlify の設定とセキュリティ
+
+Netlify は `dist/` を公開し、`netlify/functions/` から事前にバンドルした `netlify/build/` を Functions として使用します。Lambda では CommonJS のネイティブ `require(esm)` が無効なため、`firebase-admin → jwks-rsa → jose` の読み込みに事前バンドルが必要です。Firestore と実行時の protobuf ファイルは外部依存として残します。ソースの Functions を直接デプロイしないでください。
+
+ビルド設定の変更は再デプロイ後に反映されます。Netlify の管理画面で `AWS_LAMBDA_JS_RUNTIME` を明示する場合は `nodejs24.x` に設定します。この変数は `netlify.toml` では指定できません。
+
+AI 解析にはサーバー専用の `GEMINI_API_KEY`、`FIREBASE_PROJECT_ID`、`FIREBASE_CLIENT_EMAIL`、`FIREBASE_PRIVATE_KEY` が必要です。**秘密情報に `VITE_` を付けたり、認証情報を Git にコミットしたりしないでください。** 詳細は [SECURITY.md](SECURITY.md) を参照してください。
+
+ゲストの AI 解析にもインターネット接続が必要で、ログイン時と同じ Function を呼び出します。IP ごとの利用制限には Netlify が提供するクライアント IP を使い、鍵付きハッシュを Firestore に保存します。ゲスト全体の上限は既定で毎分30回、1日500回です。`PARSE_TASK_GUEST_TOTAL_PER_MINUTE` と `PARSE_TASK_GUEST_TOTAL_PER_DAY` で変更できます。
