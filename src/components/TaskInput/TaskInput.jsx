@@ -18,6 +18,7 @@ const PRESETS = [
     { key: "none", label: "期限なし", getDate: () => null },
 ];
 const QUICK_PRESETS = PRESETS.slice(0, 3);
+const TODAY_PRESET = PRESETS.find(preset => preset.key === "today");
 const MORE_PRESETS = PRESETS.slice(3);
 
 // 入力値（deadline など）は設定タイムゾーンの "YYYY-MM-DDTHH:mm" で保持し、保存時に変換する
@@ -36,6 +37,7 @@ export default function TaskInput({ onAddTask, allTags = [], timeZone, weekStart
     const [tags, setTags] = useState([]);
     const [tagInput, setTagInput] = useState("");
     const [showTags, setShowTags] = useState(false);
+    const [saving, setSaving] = useState(false);
 
     const handlePreset = (preset) => {
         const date = preset.getDate(timeZone, weekStartsOn);
@@ -71,13 +73,16 @@ export default function TaskInput({ onAddTask, allTags = [], timeZone, weekStart
         setTags(prev => prev.filter(t => t !== tag));
     };
 
-    const handleAdd = async () => {
+    const handleAdd = async (addToday = false) => {
+        if (saving) return;
         if (!taskName.trim()) {
             setFormError("タスク名を入力してください");
             return;
         }
         let finalDeadline = null;
-        if (selectedPreset === null) {
+        if (addToday) {
+            finalDeadline = toZonedInputValue(TODAY_PRESET.getDate(timeZone), timeZone);
+        } else if (selectedPreset === null) {
             setFormError("期限を選んでください（期限なしも選べます）");
             return;
         } else if (selectedPreset === "custom") {
@@ -91,7 +96,7 @@ export default function TaskInput({ onAddTask, allTags = [], timeZone, weekStart
         }
         setFormError("");
         // 保存に失敗した場合は入力内容を残す
-        const ok = await onAddTask({
+        const task = {
             taskName,
             deadline: finalDeadline,
             startDate: startDate || null,
@@ -100,8 +105,13 @@ export default function TaskInput({ onAddTask, allTags = [], timeZone, weekStart
             starred,
             createdAt: new Date(),
             completed: false
-        });
-        if (ok === false) return;
+        };
+        setSaving(true);
+        try {
+            if (await onAddTask(task) === false) return;
+        } finally {
+            setSaving(false);
+        }
         setTaskName("");
         setDeadline("");
         setStartDate("");
@@ -133,6 +143,13 @@ export default function TaskInput({ onAddTask, allTags = [], timeZone, weekStart
                     <input
                         type="text"
                         placeholder="タスク名"
+                        aria-keyshortcuts="Control+Enter"
+                        onKeyDown={(e) => {
+                            if (e.key !== "Enter" || !e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return;
+                            if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+                            e.preventDefault();
+                            if (!e.repeat) handleAdd(true);
+                        }}
                         value={taskName}
                         onChange={(e) => setTaskName(e.target.value)}
                         className={`${styles.input} ${styles.taskNameInput}`}
@@ -298,7 +315,7 @@ export default function TaskInput({ onAddTask, allTags = [], timeZone, weekStart
 
             {formError && <p className={styles.formError} role="alert">{formError}</p>}
 
-            <button onClick={handleAdd} className={styles.addButton}>
+            <button onClick={() => handleAdd()} disabled={saving} className={styles.addButton}>
                 ＋ 追加する
             </button>
         </div>

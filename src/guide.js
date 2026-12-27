@@ -31,4 +31,8 @@ https://ontime-web-app.netlify.app/
 また、左から右にスワイプすることで「重要なタスク」に登録でき、常にタスク一覧の上位に表示することができます。`,
         image_src: ["/images/swipe1.png", "/images/swipe2.png",],
     },
+    {
+        title: "Ctrl+Enter で「今日中」のタスクを追加",
+        sentence: "ホームの「タスク名」欄に入力して Ctrl+Enter を押すと、期限を「今日中」（23:59）にしてすぐに追加できます。別の期限を選んでいても「今日中」で登録されます。",
+    },
 ];
