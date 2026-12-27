@@ -138,20 +138,27 @@ export default function NaturalTaskInput({ onAddTask, timeZone, weekStartsOn = 1
                     {question && <p className={styles.question} role="status">{question}</p>}
                     <div className={styles.row}>
                         <div className={styles.inputGroup}>
-                        <input
+                        <textarea
                             className={styles.input}
-                            type="text"
+                            rows={4}
+                            aria-describedby="ai-data-notice"
                             maxLength={1000}
                             value={text}
                             onChange={e => setText(e.target.value)}
-                            placeholder={question ? "回答を入力" : "例：来週金曜までにレポートを提出"}
+                            placeholder={question ? "回答を入力" : "例：来週の月曜日までに履歴書を完成させる"}
                             aria-label={question ? "質問への回答" : "タスクを文章で入力"}
                             disabled={busy}
                         />
                         {!busy && <VoiceInput key={voiceSession} value={text} onChange={value => setText(value.slice(0, 1000))} />}
                         </div>
+                        <p id="ai-data-notice" className={styles.notice}>
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10" /><path d="M12 11v5M12 7.5v.1" />
+                            </svg>
+                            入力内容は外部AIサービス（Google Gemini API）に送信されます。個人情報や機密情報の入力はお控えください。
+                        </p>
                         <button className={styles.primaryBtn} type="submit" disabled={busy || !text.trim()}>
-                            {status === "parsing" ? "読み取り中…" : question ? "回答" : "読み取る"}
+                            {status === "parsing" ? "読み取り中…" : question ? "回答" : "AIでタスクを作成"}
                         </button>
                     </div>
                     {turns.length > 0 && (

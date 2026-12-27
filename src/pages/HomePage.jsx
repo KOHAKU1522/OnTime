@@ -154,14 +154,19 @@ export default function HomePage() {
                         aria-labelledby="home-ai-instructions-title"
                     >
                         <header className={styles.aiDialogHeader}>
-                            <h2 id="home-ai-instructions-title" className={styles.aiDialogTitle}>AIへの指示</h2><br />
-                            <p>入力内容は外部AIサービス（Google Gemini API）に送信されます。個人情報や機密情報の入力はお控えください。</p>
+                            <h2 id="home-ai-instructions-title" className={styles.aiDialogTitle}>
+                                <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+                                    <path d="M10 3Q11 12 20 13Q11 14 10 23Q9 14 1 13Q9 12 10 3Z" />
+                                    <circle cx="19" cy="5" r="2" />
+                                </svg>
+                                AIタスク登録
+                            </h2>
                             <button
                                 ref={aiCloseButtonRef}
                                 type="button"
                                 className={styles.aiDialogClose}
                                 onClick={() => setShowAiInstructions(false)}
-                                aria-label="AIへの指示を閉じる"
+                                aria-label="AIタスク登録を閉じる"
                                 title="閉じる"
                             >
                                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
